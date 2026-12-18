@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>管理｜スタジオライブ抽選</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#f4f4f4;color:#1a1a1a;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:14px}
+  .wrap{max-width:1100px;margin:0 auto;padding:20px}
+  h1{font-size:18px;margin:0 0 4px}
+  .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:12px 14px;margin:14px 0}
+  .bar .sp{flex:1}
+  button{font:inherit;padding:8px 14px;border:1px solid #1a1a1a;border-radius:8px;background:#1a1a1a;color:#fff;cursor:pointer}
+  button.sub{background:#fff;color:#1a1a1a}
+  input[type=number]{width:60px;font:inherit;padding:6px;border:1px solid #ccc;border-radius:6px}
+  select{font:inherit;padding:4px 6px;border-radius:6px;border:1px solid #ccc}
+  .stats span{margin-right:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .item{background:#fff;border:2px solid #e3e3e3;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+  .item.ok{border-color:#1f9d55}.item.ng{border-color:#d64545;opacity:.55}.item.winner{border-color:#ff4d6d;box-shadow:0 0 0 3px #ffd5dd}
+  .item img{width:100%;height:220px;object-fit:cover;object-position:top;cursor:zoom-in;background:#eee;display:block}
+  .meta{padding:10px 12px;display:flex;flex-direction:column;gap:3px}
+  .meta .song{font-weight:700;font-size:15px}
+  .meta .s{color:#666;font-size:12px;word-break:break-all}
+  .meta .msg{font-size:12px;white-space:pre-wrap;background:#fafafa;border-radius:6px;padding:6px;margin-top:4px}
+  .meta select{margin-top:6px}
+  .songs{background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  .songs ol{margin:6px 0 0;padding-left:1.6em}
+  #winners{background:#fff0f3;border:1px solid #ffc2cf;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+  #zoom{position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;cursor:zoom-out;z-index:9}
+  #zoom img{max-width:95vw;max-height:95vh}
+  .login{text-align:center;padding:80px 20px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>スタジオライブ抽選 管理</h1>
+  <div id="who" class="s" style="color:#666"></div>
+
+  <div class="login" id="login">
+    <p>管理者アカウントでログインしてください</p>
+    <button id="loginBtn">Googleでログイン</button>
+  </div>
+
+  <div id="app" hidden>
+    <div class="bar">
+      <div class="stats" id="stats"></div>
+      <div class="sp"></div>
+      <label>表示
+        <select id="filter">
+          <option value="all">すべて</option>
+          <option value="pending">未確認</option>
+          <option value="ok">確認OK</option>
+          <option value="ng">対象外</option>
+          <option value="winner">当選</option>
+        </select>
+      </label>
+      <button class="sub" id="reload">再読み込み</button>
+      <button class="sub" id="csv">CSV書き出し</button>
+      <button class="sub" id="logout">ログアウト</button>
+    </div>
+
+    <div class="bar">
+      <span>「確認OK」の人から</span>
+      <input type="number" id="n" min="1" value="1">
+      <span>名を抽選</span>
+      <button id="draw">抽選する</button>
+      <span class="s" style="color:#666">（当選者のステータスは「当選」に変わります）</span>
+    </div>
+
+    <div id="winners" hidden></div>
+    <div class="songs" id="songs"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+<div id="zoom" hidden><img alt=""></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, getDocs, query, orderBy, doc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+/* ===== 設定（index.html と同じ値に） ===== */
+const CONFIG = {
+  collection: "studiolive_20270110",
+  firebase: {
+    apiKey: "AIzaSyB8cO5dbj-JA0Yp8odjlQGkyHjY6BEYMGU",
+    authDomain: "unagi-jump.firebaseapp.com",
+    projectId: "unagi-jump",
+    storageBucket: "unagi-jump.firebasestorage.app",
+    messagingSenderId: "936002240230",
+    appId: "1:936002240230:web:da18c52b1e99b405038527"
+  }
+};
+/* ======================================== */
+
+const $ = id => document.getElementById(id);
+const app = initializeApp(CONFIG.firebase);
+const db = getFirestore(app);
+const auth = getAuth(app);
+const LABEL = { pending:"未確認", ok:"確認OK", ng:"対象外", winner:"当選" };
+let rows = [];
+
+$("loginBtn").onclick = () => signInWithPopup(auth, new GoogleAuthProvider());
+$("logout").onclick = () => signOut(auth);
+$("reload").onclick = load;
+$("filter").onchange = render;
+
+onAuthStateChanged(auth, user => {
+  $("login").hidden = !!user;
+  $("app").hidden = !user;
+  $("who").textContent = user ? user.email : "";
+  if (user) load();
+});
+
+async function load(){
+  try {
+    const snap = await getDocs(query(collection(db, CONFIG.collection), orderBy("createdAt")));
+    rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+  } catch (e) {
+    console.error(e);
+    alert(e.code === "permission-denied"
+      ? "このアカウントには閲覧権限がありません（firestore.rules の管理者メールを確認）"
+      : "読み込みに失敗しました: " + e.message);
+  }
+}
+
+function fmt(ts){
+  if (!ts) return "";
+  const d = ts.toDate();
+  return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+function render(){
+  const c = { pending:0, ok:0, ng:0, winner:0 };
+  rows.forEach(r => c[r.status] = (c[r.status]||0) + 1);
+  $("stats").innerHTML = `<span><b>${rows.length}</b> 件</span>` +
+    Object.keys(LABEL).map(k => `<span>${LABEL[k]} ${c[k]||0}</span>`).join("");
+
+  // リクエスト曲の集計（対象外を除く）
+  const tally = {};
+  rows.filter(r => r.status !== "ng").forEach(r => {
+    const k = r.song.trim();
+    tally[k] = (tally[k]||0) + 1;
+  });
+  const top = Object.entries(tally).sort((a,b) => b[1]-a[1]);
+  $("songs").innerHTML = `<b>リクエスト曲の集計</b>（対象外を除く）` +
+    (top.length ? `<ol>${top.map(([s,n]) => `<li>${esc(s)} — ${n}</li>`).join("")}</ol>` : `<p>まだありません</p>`);
+
+  const f = $("filter").value;
+  const list = rows.filter(r => f === "all" || r.status === f);
+  $("grid").innerHTML = list.map(r => `
+    <div class="item ${r.status}">
+      <img src="${r.screenshot}" data-zoom alt="">
+      <div class="meta">
+        <div class="song">♪ ${esc(r.song)}</div>
+        <div>${esc(r.name)}${r.x ? ` <span class="s">@${esc(r.x)}</span>` : ""}</div>
+        <div class="s">${esc(r.email)}</div>
+        <div class="s">${fmt(r.createdAt)}</div>
+        ${r.message ? `<div class="msg">${esc(r.message)}</div>` : ""}
+        <select data-id="${r.id}">
+          ${Object.keys(LABEL).map(k => `<option value="${k}" ${k===r.status?"selected":""}>${LABEL[k]}</option>`).join("")}
+        </select>
+      </div>
+    </div>`).join("") || `<p>該当なし</p>`;
+}
+
+$("grid").addEventListener("change", async e => {
+  const sel = e.target.closest("select[data-id]");
+  if (!sel) return;
+  await setStatus(sel.dataset.id, sel.value);
+  render();
+});
+$("grid").addEventListener("click", e => {
+  if (e.target.matches("img[data-zoom]")) {
+    $("zoom").querySelector("img").src = e.target.src;
+    $("zoom").hidden = false;
+  }
+});
+$("zoom").onclick = () => $("zoom").hidden = true;
+
+async function setStatus(id, status){
+  await updateDoc(doc(db, CONFIG.collection, id), { status });
+  const r = rows.find(x => x.id === id);
+  if (r) r.status = status;
+}
+
+$("draw").onclick = async () => {
+  const pool = rows.filter(r => r.status === "ok");
+  const n = Math.max(1, parseInt($("n").value, 10) || 1);
+  if (!pool.length) { alert("「確認OK」の応募がありません。先にスクショを確認してください。"); return; }
+  if (n > pool.length && !confirm(`確認OKは${pool.length}件です。全員を当選にしますか？`)) return;
+  if (!confirm(`確認OK ${pool.length}件から ${Math.min(n, pool.length)}名を抽選します。よろしいですか？`)) return;
+
+  // 暗号学的乱数でシャッフル（Fisher–Yates）
+  const a = pool.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  const win = a.slice(0, n);
+  for (const w of win) await setStatus(w.id, "winner");
+  $("winners").hidden = false;
+  $("winners").innerHTML = `<b>当選者（${win.length}名）</b><ol>` +
+    win.map(w => `<li>${esc(w.name)}（${esc(w.email)}）— ♪ ${esc(w.song)}</li>`).join("") + `</ol>`;
+  render();
+};
+
+$("csv").onclick = () => {
+  const head = ["受付日時","ステータス","お名前","メール","X","リクエスト曲","メッセージ"];
+  const q = s => `"${String(s ?? "").replace(/"/g,'""')}"`;
+  const lines = [head.map(q).join(",")].concat(rows.map(r => [
+    r.createdAt ? r.createdAt.toDate().toLocaleString("ja-JP") : "",
+    LABEL[r.status] || r.status, r.name, r.email, r.x ? "@"+r.x : "", r.song, r.message
+  ].map(q).join(",")));
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "studiolive_entries.csv";
+  a.click();
+};
+</script>
+</body>
+</html>

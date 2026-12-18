@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>スタジオライブ 抽選応募フォーム｜3markets[ ]</title>
-<meta name="description" content="死んでも夏休みツアー スタンプ10個特典｜1/10 スタジオライブ リクエスト曲抽選">
+<title>スタジオライブ リクエスト応募フォーム｜3markets[ ]</title>
+<meta name="description" content="死んでも夏休みツアー スタンプ10個特典｜1/10 スタジオライブ リクエスト応募">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&display=swap" rel="stylesheet">
@@ -70,7 +70,7 @@
 <main>
   <header>
     <p class="tag">死んでも夏休みツアー スタンプ10個特典</p>
-    <h1 class="pop">スタジオライブ<br>リクエスト抽選</h1>
+    <h1 class="pop">スタジオライブ<br>リクエスト応募</h1>
     <p class="band">3markets[ ]</p>
   </header>
 
@@ -78,11 +78,11 @@
     <dl>
       <dt>日程</dt><dd>2027年1月10日（日）</dd>
       <dt>時間</dt><dd>13:00〜18:00の間</dd>
-      <dt>内容</dt><dd>当選した方のリクエスト曲を1曲演奏します</dd>
+      <dt>内容</dt><dd>応募いただいた方のリクエスト曲を演奏します</dd>
       <dt>応募資格</dt><dd>死んでも夏休みツアーのスタンプラリーでスタンプを10個集めた方</dd>
       <dt>応募締切</dt><dd id="deadlineText"></dd>
     </dl>
-    <p class="note">当選された方にのみ、ご登録のメールアドレスへ詳細（会場・時間など）をお送りします。</p>
+    <p class="note">応募いただいた方には、ご登録のメールアドレスへ詳細（会場・時間など）をお送りします。</p>
   </section>
 
   <section class="card closed" id="closed" hidden>
@@ -100,7 +100,7 @@
     <div class="field" data-f="email">
       <label class="lbl" for="email">メールアドレス<span class="req">必須</span></label>
       <input type="email" id="email" maxlength="200" autocomplete="email" inputmode="email" placeholder="example@mail.com">
-      <p class="hint">当選のご連絡に使います。受信設定をご確認ください。</p>
+      <p class="hint">詳細のご連絡に使います。受信設定をご確認ください。</p>
       <p class="errmsg">正しいメールアドレスを入力してください</p>
     </div>
 
@@ -140,9 +140,9 @@
 
     <ul class="rules">
       <li>応募はお一人様1回までです（同じメールアドレスでの再応募はできません）。</li>
-      <li>スクリーンショットの内容を確認のうえ抽選します。条件を満たしていない場合は抽選対象外となります。</li>
-      <li>当選者の発表はメールでのご連絡をもってかえさせていただきます。</li>
-      <li>当選の権利の譲渡・転売はできません。</li>
+      <li>スクリーンショットの内容を確認させていただきます。条件を満たしていない場合は対象外となります。</li>
+      <li>詳細はメールでご連絡します。</li>
+      <li>参加の権利の譲渡・転売はできません。</li>
     </ul>
 
     <div class="field" data-f="agree" style="margin-bottom:24px">
@@ -157,7 +157,7 @@
   <section class="card done" id="done" hidden>
     <h2 class="pop">応募完了！</h2>
     <p>ご応募ありがとうございました。</p>
-    <p>当選された方には締切後にメールでご連絡します。</p>
+    <p>締切後に、詳細をメールでご連絡します。</p>
     <p id="doneSong" style="color:var(--ink);font-weight:700;margin-top:14px"></p>
   </section>
 
